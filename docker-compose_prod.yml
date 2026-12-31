@@ -1,4 +1,3 @@
-version: '3'
 services:
   api:
     build: .
@@ -17,7 +16,7 @@ services:
       - ACCESS_TOKEN_EXPIRE_MINUTES=${ACCESS_TOKEN_EXPIRE_MINUTES}
       - REDIS_HOSTNAME=redis
       - REDIS_PORT=6379
-      - MOVIE_API=${MOVIE_API}
+      - OMDB_API_KEY=${OMDB_API_KEY}
       # - CORS_ORIGINS=${CORS_ORIGINS}
 
   postgres:
@@ -33,6 +32,8 @@ services:
 
   redis:
     image: redis
+    ports:
+      - 6379:6379
     volumes:
       - redis_db:/data
 

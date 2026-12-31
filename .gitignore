@@ -17,3 +17,5 @@ helpForMe.txt
 nginx
 docker-compose_dev.yml
 tests/
+app/services/omdb_demo.py
+run_demo.sh

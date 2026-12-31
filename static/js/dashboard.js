@@ -1,4 +1,3 @@
-console.log("NEW DASHBOARD JS LOADED");
 requireAuth();
 
 const state = {
@@ -11,15 +10,36 @@ const state = {
   editingId: null,
 };
 
+let _cachedToken = null;
+let _cachedUserId = null;
+
 function currentUserId() {
   const token = API.token();
-  if (!token) return null;
-  try {
-    const payload = JSON.parse(atob(token.split(".")[1]));
-    return parseInt(payload.user_id, 10);
-  } catch (e) {
+  if (token === _cachedToken) return _cachedUserId;
+  _cachedToken = token;
+  if (!token) {
+    _cachedUserId = null;
     return null;
   }
+  try {
+    const payload = JSON.parse(atob(token.split(".")[1]));
+    _cachedUserId = parseInt(payload.user_id, 10);
+  } catch (e) {
+    _cachedUserId = null;
+  }
+  return _cachedUserId;
+}
+
+const HTML_ESCAPE_MAP = {
+  "&": "&amp;",
+  "<": "&lt;",
+  ">": "&gt;",
+  '"': "&quot;",
+  "'": "&#39;",
+};
+
+function escapeHtml(str) {
+  return String(str ?? "").replace(/[&<>"']/g, (ch) => HTML_ESCAPE_MAP[ch]);
 }
 
 // ---------------------------------------------------------------- elements
@@ -85,21 +105,7 @@ async function searchMovies(query) {
   movieSearchInput.setAttribute("aria-expanded", "true");
 
   try {
-    const response = await fetch(
-      `/movies/search?query=${encodeURIComponent(query)}`,
-      {
-        headers: {
-          Authorization: `Bearer ${API.token()}`
-        },
-        signal: movieSearchController.signal
-      }
-    );
-
-    if (!response.ok) {
-      throw new Error("Movie search failed");
-    }
-
-    const movies = await response.json();
+    const movies = await API.searchGlobalMovies(query, movieSearchController.signal);
 
     if (requestId !== movieSearchRequestId) return;
     renderMovieSearchResults(movies);
@@ -131,6 +137,7 @@ function renderMovieSearchResults(movies) {
     return;
   }
 
+  const fragment = document.createDocumentFragment();
   movieSearchItems.forEach((movie, index) => {
     const result = document.createElement("div");
     result.className = "movie-search-result";
@@ -167,9 +174,10 @@ function renderMovieSearchResults(movies) {
       </button>
     `;
 
-    movieSearchResults.appendChild(result);
+    fragment.appendChild(result);
   });
 
+  movieSearchResults.appendChild(fragment);
   movieSearchResults.classList.add("open");
   movieSearchInput.setAttribute("aria-expanded", "true");
 }
@@ -269,16 +277,8 @@ function ticketTemplate(entry) {
   return el;
 }
 
-function escapeHtml(str) {
-  const div = document.createElement("div");
-  div.textContent = str;
-  return div.innerHTML;
-}
-
 async function loadMovies() {
-  reel.innerHTML = Array.from({ length: 3 })
-    .map(() => `<div class="skeleton"></div>`)
-    .join("");
+  reel.innerHTML = `<div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div>`;
   emptyState.classList.add("hidden");
 
   try {
@@ -300,7 +300,9 @@ async function loadMovies() {
       return;
     }
 
-    results.forEach((entry) => reel.appendChild(ticketTemplate(entry)));
+    const fragment = document.createDocumentFragment();
+    results.forEach((entry) => fragment.appendChild(ticketTemplate(entry)));
+    reel.appendChild(fragment);
     resultCount.textContent = `${results.length} shown`;
     renderPagination(results.length);
   } catch (err) {
@@ -440,11 +442,22 @@ reel.addEventListener("click", async (e) => {
 
   if (action === "like") {
     const alreadyLiked = btn.classList.contains("liked");
+    btn.disabled = true;
     try {
       await API.vote(id, !alreadyLiked);
-      loadMovies();
+      const nextLiked = !alreadyLiked;
+      btn.classList.toggle("liked", nextLiked);
+      const svg = btn.querySelector("svg");
+      if (svg) svg.setAttribute("fill", nextLiked ? "currentColor" : "none");
+      const textNode = Array.from(btn.childNodes).find((n) => n.nodeType === Node.TEXT_NODE && n.textContent.trim() !== "");
+      if (textNode) {
+        const count = parseInt(textNode.textContent.trim(), 10) || 0;
+        textNode.textContent = ` ${Math.max(0, count + (nextLiked ? 1 : -1))}`;
+      }
     } catch (err) {
       showToast(err.message || "Couldn't update your vote.", true);
+    } finally {
+      btn.disabled = false;
     }
   }
 

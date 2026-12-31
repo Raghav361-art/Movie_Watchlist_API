@@ -20,7 +20,7 @@ const API = {
     return !!this.token();
   },
 
-  async request(path, { method = "GET", body, form = false, auth = true } = {}) {
+  async request(path, { method = "GET", body, form = false, auth = true, signal } = {}) {
     const headers = {};
     if (auth && this.token()) {
       headers["Authorization"] = `Bearer ${this.token()}`;
@@ -36,6 +36,7 @@ const API = {
       method,
       headers,
       body: payload,
+      signal,
     });
 
     if (res.status === 204) return null;
@@ -101,6 +102,10 @@ const API = {
 
   deleteMovie(id) {
     return this.request(`/movies/${id}`, { method: "DELETE" });
+  },
+
+  searchGlobalMovies(query, signal) {
+    return this.request(`/movies/search?query=${encodeURIComponent(query)}`, { signal });
   },
 
   vote(movieId, dir) {
