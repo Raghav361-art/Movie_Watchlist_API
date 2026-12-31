@@ -86,7 +86,7 @@ Includes a REST API for authentication, watchlist management, global movie searc
 ### 1. Clone & set up
 
 ```bash
-git clone https://github.com/<your-username>/Movie_Watchlist_API.git
+git clone https://github.com/Raghav361-art/Movie_Watchlist_API.git
 cd Movie_Watchlist_API
 ./setup.sh
 ```
